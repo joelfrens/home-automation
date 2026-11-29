@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Routines\RoutineCheckController;
+use App\Http\Controllers\Routines\RoutineController;
 use App\Http\Controllers\School\ChildController;
 use App\Http\Controllers\School\SchoolController;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +29,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
     Route::post('school/children', [ChildController::class, 'store'])->name('school.children.store');
     Route::delete('school/children/{child}', [ChildController::class, 'destroy'])->name('school.children.destroy');
+
+    // Daily routines: checklists for the dashboard's "Now" widget (logic in packages/reminders)
+    Route::prefix('routines')->name('routines.')->controller(RoutineController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::post('starters', 'starters')->name('starters');
+        Route::put('{routine}', 'update')->name('update');
+        Route::delete('{routine}', 'destroy')->name('destroy');
+        Route::post('days-off', 'storeDayOff')->name('days-off.store');
+        Route::delete('days-off/{dayOff}', 'destroyDayOff')->name('days-off.destroy');
+    });
+    Route::post('routines/checks', RoutineCheckController::class)->middleware('throttle:120,1')->name('routines.checks.toggle');
 });
 
 require __DIR__.'/settings.php';

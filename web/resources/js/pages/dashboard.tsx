@@ -4,6 +4,7 @@ import { LiveStatus } from '@/components/readings/live-status';
 import { ReadingsChart } from '@/components/readings/readings-chart';
 import { RecentReadings } from '@/components/readings/recent-readings';
 import { RoomCard } from '@/components/readings/room-card';
+import { NowWidget } from '@/components/routines/now-widget';
 import { ComingUp } from '@/components/school/coming-up';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -20,6 +21,7 @@ import type {
     Range,
     Reading,
     RecentReading,
+    RoutineBoard,
     SchoolEvent,
     Thresholds,
     Weather,
@@ -32,6 +34,7 @@ type Props = {
     latest: Reading[];
     history: HistoryPoint[];
     recent: RecentReading[];
+    routines: RoutineBoard; // packages/reminders: "Now" widget
     upcomingEvents: SchoolEvent[]; // packages/reminders: next 3 events
     weather?: Weather; // packages/weather; deferred, so missing on the first render
 };
@@ -45,6 +48,7 @@ export default function Dashboard({
     latest: storedLatest,
     history,
     recent: storedRecent,
+    routines,
     upcomingEvents,
     weather,
 }: Props) {
@@ -91,6 +95,7 @@ export default function Dashboard({
                 <div className="flex justify-end">
                     <LiveStatus status={status} />
                 </div>
+                <NowWidget board={routines} />
                 <div className="grid gap-4 md:grid-cols-2">
                     <Deferred data="weather" fallback={<OutsideCardSkeleton />}>
                         {weather && <OutsideCard weather={weather} />}

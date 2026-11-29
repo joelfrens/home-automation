@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Support\ForecastWeather;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Joelfrens\HomeAutomation\Reminders\Contracts\Weather;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -17,7 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Routines (packages/reminders) get their weather from packages/weather.
+        $this->app->bind(Weather::class, ForecastWeather::class);
     }
 
     /**

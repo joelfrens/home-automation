@@ -8,6 +8,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Joelfrens\HomeAutomation\Reminders\EventPlanner;
 use Joelfrens\HomeAutomation\Reminders\Models\Event;
+use Joelfrens\HomeAutomation\Reminders\RoutineBoard;
 use Joelfrens\HomeAutomation\Sensors\Range;
 use Joelfrens\HomeAutomation\Sensors\SensorReadings;
 use Joelfrens\HomeAutomation\Sensors\SensorTypes;
@@ -21,7 +22,7 @@ use Joelfrens\HomeAutomation\Weather\Forecast;
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, SensorReadings $readings, SensorTypes $types, EventPlanner $planner, Forecast $forecast): Response
+    public function __invoke(Request $request, SensorReadings $readings, SensorTypes $types, EventPlanner $planner, Forecast $forecast, RoutineBoard $routines): Response
     {
         $range = Range::fromQuery($request->query('range'));
 
@@ -38,6 +39,8 @@ class DashboardController extends Controller
             'history' => $readings->history($range),
             'recent' => $readings->recent(),
             // "Coming up" card: the next few school/family events (packages/reminders)
+            // "Now" widget: the routine whose time window we're in, per child, and what's next
+            'routines' => $routines->at(),
             'upcomingEvents' => $planner->upcoming(limit: 3)->map(fn (Event $e) => $planner->present($e))->values(),
             // "Outside" card (packages/weather). Deferred: the page shows at once and the browser
             // fetches this right after, so a slow weather service never delays the dashboard.

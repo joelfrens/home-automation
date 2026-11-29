@@ -177,8 +177,9 @@ No test touches real infrastructure:
 - **Sensors package (PHPUnit + Orchestra Testbench).** Registry loading and validation, MQTT message parsing (same rules as ingestion), ranges, latest-per-room, bucketed history averages, recent messages, on in-memory SQLite.
 - **MQTT package (PHPUnit + Testbench).** `mqtt:listen` subscriptions and event dispatch against a fake broker client, including a failing listener not stopping the loop.
 - **Reminders package (PHPUnit + Testbench).** Reminder times across clock changes, saving/updating events (sent reminders kept), the AI answer cleaned like user input (impossible/past dates, bad times, unknown children), PDF attachments, `reminders:send` (once only, late but not too late, all-day mornings), ntfy messages. The AI is always faked.
+- **Routines (reminders package).** Which routine is on at a given moment and what's next (weekends, after the last one, inactive), one column per child with child-only items, weather conditions (cold, hot, rain, unknown weather), weekday-only items, days off for one child or everyone, event needs on the morning list, evening preview of the next morning, ticks per child and day, clock-change day, editing keeps ticks.
 - **Weather package (PHPUnit + Testbench).** Open-Meteo answers parsed into "now" and per-window outlooks (min/max, rain chance), summer-time windows, one cached request shared by all callers, server errors / timeouts / malformed answers return null and back off, no location means no request, coordinates rounded before sending.
-- **Laravel app (Pest/PHPUnit).** School pages, letter upload → AI → review → save (file types, sizes, AI down, nothing found), ntfy topic and test push, AI cost logging, auth flows, disabled registration, family accounts (admin-only, last admin protected), private channel authorisation (guests refused), dashboard page props and the deferred weather card, MQTT message → broadcast (valid, invalid, Reverb down).
+- **Laravel app (Pest/PHPUnit).** School pages, letter upload → AI → review → save (file types, sizes, AI down, nothing found), ntfy topic and test push, AI cost logging, auth flows, disabled registration, family accounts (admin-only, last admin protected), private channel authorisation (guests refused), dashboard page props and the deferred weather card, routines (tick/untick broadcast, manage page, validation, days off, starter set, "Now" widget fed by the real weather package), MQTT message → broadcast (valid, invalid, Reverb down).
 - **No internet in tests.** Every unfaked HTTP request fails the test (`Http::preventStrayRequests()`), so tests never call Open-Meteo, ntfy or an AI model.
 - **Safety guard.** Both PHP suites force in-memory SQLite and refuse to run `RefreshDatabase` against any other database (added after a test run once wiped the development database).
 
@@ -246,6 +247,8 @@ Designed for a trusted home network. **MQTT requires a login**: each kind of cli
 - [x] Live dashboard updates via Reverb, Laravel MQTT listener in a separate `mqtt` package
 - [x] Family accounts (admin adds/removes members) and private Reverb channel (logged-in users only)
 - [x] School & family reminders: AI reads letters/PDFs/screenshots (Claude, structured output), review screen, reminders pushed to phones (ntfy), scheduler + queue, AI cost tracking
+- [x] Daily routines: a "Now" widget with per-child checklists that switch by time (morning, pickup, after school, evening prep, bedtime), weather-aware items (gloves below 5 °C), days off, live ticks across screens
+- [x] Outdoor weather (Open-Meteo) on the dashboard
 - [ ] Shopping list with AI suggestions; daily briefing; family memory (RAG with pgvector, local embeddings)
 - [ ] MQTT command path to devices (lights/switches) in a `switches` package
 - [ ] AI features over the collected data
