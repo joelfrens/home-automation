@@ -33,8 +33,9 @@ npm run simulate                                # fake sensors, no hardware need
 Open http://localhost:8000. AI features need `ANTHROPIC_API_KEY` in `web/.env` (then
 `docker compose restart queue`); everything else works without it.
 
-Run PHP and Node commands **inside the containers** (`docker compose exec web …`,
-`docker compose exec vite …`), not on your machine, so versions match CI.
+Run PHP and web-app Node commands **inside the containers** (`docker compose exec web …`,
+`docker compose exec vite …`), not on your machine, so versions match CI. The ingestion service is
+the exception: it runs on your machine (Node 22+) with `cd ingestion && npm …`.
 
 ## Day to day
 
