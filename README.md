@@ -219,6 +219,7 @@ packages/reminders/              joelfrens/home-automation-reminders: events, AI
 packages/weather/                joelfrens/home-automation-weather: Open-Meteo forecast, weather:show
 web/                             Laravel 13 + React host app (Dockerfile, pages, controllers, auth)
 docs/                            Guides: packages, design rules, touch screens, hardware
+specs/                           Feature specifications: what each feature does and why
 .claude/agents/                  pattern-reviewer: checks a branch against docs/architecture.md
 mosquitto/mosquitto.conf         Broker config
 grafana/provisioning/
@@ -246,7 +247,7 @@ docker-compose.yml               Mosquitto, PostgreSQL, Grafana, Adminer, web, v
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks CI runs and the rules that keep data
-safe, plus guides on [packages](docs/packages.md), [design rules](docs/architecture.md),
+safe, plus [feature specs](specs/README.md) and guides on [packages](docs/packages.md), [design rules](docs/architecture.md),
 [touch screens](docs/touch.md) and the [hardware](docs/hardware.md).
 
 ## Security and privacy

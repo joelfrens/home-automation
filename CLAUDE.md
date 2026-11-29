@@ -6,6 +6,9 @@ AI features), running in Docker on a laptop or a Raspberry Pi 5 with a touch scr
 @docs/packages.md
 
 Setup, commands and the full contributor guide: [CONTRIBUTING.md](CONTRIBUTING.md).
+Feature specs (what each feature must do): [specs/](specs/README.md). Read a feature's spec before
+changing it, and update it in the same change; a new feature starts as a Draft spec, and its
+`[NEEDS CLARIFICATION]` points are asked before building.
 
 ## Design rules (summary)
 

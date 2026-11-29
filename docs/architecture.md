@@ -2,15 +2,16 @@
 
 House rules for the PHP and React code. Contributors (and AI assistants) follow them when
 writing code; the `pattern-reviewer` agent ([.claude/agents/pattern-reviewer.md](../.claude/agents/pattern-reviewer.md))
-checks changes against them.
+checks changes against them, including whether each change is covered by a feature spec (section 12).
 
 Each rule can be checked against a diff. Severity:
 
 - **MUST**: a violation is a defect; fix before merging.
 - **SHOULD**: a smell; fix unless there's a stated reason (a comment or the PR description).
 
-Where code goes (`packages/` or `web/`) is explained in [packages.md](packages.md); touch-screen
-rules for pages are in [touch.md](touch.md). This document is about how the code is shaped.
+What each feature must do is in the [feature specs](../specs/README.md). Where code goes
+(`packages/` or `web/`) is explained in [packages.md](packages.md); touch-screen rules for pages are
+in [touch.md](touch.md). This document is about how the code is shaped.
 
 ## Reference implementations
 
@@ -210,6 +211,23 @@ foreach ($request->reminders as $r) { Reminder::create([... ReminderTime::for(..
 - **SHOULD** Prop shapes are typed in `resources/js/types/` and match the PHP `present()` output.
 - **SHOULD** Slow props (external services) are deferred (`Inertia::defer`) with a skeleton, so a
   slow service never delays the page (the dashboard's weather).
+
+## 12. Feature specs
+
+What counts as a behaviour change and how specs are written: [CONTRIBUTING.md](../CONTRIBUTING.md#feature-specs)
+and [specs/README.md](../specs/README.md).
+
+- **MUST** A change that adds a user-visible feature (page, route, command, scheduled job, device or
+  MQTT topic, external integration, AI agent) has a spec in `specs/`, in the same pull request or
+  already merged.
+- **MUST** A change to the behaviour of an implemented feature updates its spec (requirements,
+  scenarios or assumptions) in the same pull request.
+- **MUST** Code isn't built against a spec that still has `[NEEDS CLARIFICATION]` markers.
+- **MUST** The pull request that builds a Draft spec sets it to **Implemented**, adds the
+  **Implementation** section and updates the index in `specs/README.md`.
+- **SHOULD** Each acceptance scenario has a test, or a manual check named in the spec.
+- Exempt: bug fixes that restore specified behaviour, behaviour-neutral refactoring, dependency
+  updates, tests, CI, docs and styling.
 
 ---
 

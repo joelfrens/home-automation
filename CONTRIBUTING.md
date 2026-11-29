@@ -7,6 +7,7 @@ Raspberry Pi 5.
 
 More detailed guides:
 
+- [specs/](specs/README.md): what each feature does and why; new features start with a spec
 - [docs/packages.md](docs/packages.md): where code goes and how to create a package
 - [docs/architecture.md](docs/architecture.md): design rules (layering, packages and contracts, events,
   adapters, AI) with example classes to copy
@@ -70,10 +71,33 @@ docker compose exec web vendor/bin/pint /packages/sensors /packages/mqtt /packag
 Plus the tests of any package you changed, and `cd ingestion && npm run typecheck && npm test` if you
 touched ingestion. CI also compiles the firmware and validates `docker-compose.yml`.
 
+## Feature specs
+
+Every feature has a spec in [specs/](specs/README.md): what it does for the household and why, as
+user stories, Given/When/Then scenarios and numbered requirements (`FR-001`). The reviewer checks
+pull requests against them.
+
+**Building something new** (a new page, command, device, integration or AI feature):
+
+1. Copy `specs/_template/spec.md` to `specs/NNN-short-name/spec.md` (next free number), status
+   **Draft**. Write the user stories, edge cases, requirements and success criteria.
+2. Mark anything undecided with `[NEEDS CLARIFICATION: …]` and get it answered (in the pull request
+   or an issue). A spec with open markers isn't ready to build.
+3. Build it on a branch named after the spec. Each acceptance scenario gets a test, or a manual
+   check named in the spec if it can't be automated.
+4. In the same pull request: set the status to **Implemented**, fill in the **Implementation**
+   section (where it lives, which tests cover it) and add it to the index in `specs/README.md`.
+
+**Changing a feature** (new behaviour, a changed rule, something removed): update its spec in the
+same pull request. Find it in the index or in the specs' **Implementation** sections.
+
+**No spec change needed** for bug fixes that make the code do what the spec already says,
+refactoring that doesn't change behaviour, dependency updates, tests, CI, docs and styling.
+
 ## Branches, commits and pull requests
 
 - One feature per branch (`shopping-list`, `touch-pass`), merged into `main` with a pull request.
-  CI must be green.
+  CI must be green, and the pull request follows the [feature spec](#feature-specs) rules.
 - Short commit messages in lowercase, saying what changed: `shopping list with ai suggestions`.
 - No AI co-author lines (`Co-Authored-By: Claude …`) in commits or pull requests.
 - Update the README (features, planned, tests, layout) and the docs when you change how something works.
