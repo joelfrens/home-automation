@@ -3,9 +3,28 @@
 Home automation platform: ESP32 sensors and a household web app (school reminders, shopping list,
 AI features), running in Docker on a laptop or a Raspberry Pi 5 with a touch screen.
 
-@CONTRIBUTING.md
 @docs/packages.md
-@docs/touch.md
+
+Setup, commands and the full contributor guide: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Design rules (summary)
+
+Full rules with example classes: [docs/architecture.md](docs/architecture.md). Read it before
+adding a new kind of class (service, contract, event, adapter, agent); the `pattern-reviewer`
+agent checks branches against it.
+
+- Thin controllers: validate (FormRequest, or inline for ≤3 fields), call a package service,
+  return. Rules, multi-model writes and transactions go in the package (`EventPlanner`).
+- No repository layer and no DTO classes: package services use Eloquent directly and take typed
+  arrays (`@phpstan-type`); small concepts are `final readonly` value objects or enums.
+- Inject our services (no `new`/`app()` for them); packages talk only through contracts with a
+  `bindIf` null default and a host adapter (`Contracts\Weather` → `ForecastWeather`).
+- Broadcasts: private channel, after the write, wrapped in try/catch + log. Phone pushes queued.
+- Third-party calls only in one boundary class, with a config timeout and explicit failure
+  (null for nice-to-haves, typed exception for user actions). AI and MQTT output is validated like
+  user input; the AI only proposes.
+- Pages: Wayfinder URLs, shared UI components, touch rules in [docs/touch.md](docs/touch.md)
+  (read it before building a page).
 
 ## Architecture
 
@@ -52,6 +71,24 @@ AI features), running in Docker on a laptop or a Raspberry Pi 5 with a touch scr
 - Don't run `npm audit fix --force` in `ingestion/` (it downgrades vitest).
 - Ingestion lockfile: macOS npm omits Linux-only optional deps that CI's `npm ci` needs. After
   changing deps, check with `docker run --rm --platform linux/arm64 -v "$PWD":/repo -w /repo/ingestion node:22 npm ci`.
+
+## Checks (what CI runs; run before saying a change is done)
+
+```bash
+docker compose exec vite npm run check          # lint + format (check:fix to fix)
+docker compose exec vite npm run types:check
+docker compose exec web vendor/bin/pint --test   # and: vendor/bin/pint /packages/<name> --test
+docker compose exec web vendor/bin/phpstan analyse --memory-limit=1G
+docker compose exec web php artisan test
+docker compose exec -w /packages/<name> web sh -c "composer install && vendor/bin/phpunit"
+cd ingestion && npm run typecheck && npm test   # only if ingestion changed
+```
+
+## Conventions
+
+- One feature per branch, merged by pull request. Update the README and docs when behaviour changes.
+- Room and sensor names: lowercase letters, numbers and dashes (`living-room`).
+- Keep `docker-compose.yml` portable (it runs on the Pi): no Mac-only paths or settings.
 
 ## Gotchas
 

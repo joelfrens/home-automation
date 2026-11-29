@@ -8,6 +8,8 @@ Raspberry Pi 5.
 More detailed guides:
 
 - [docs/packages.md](docs/packages.md): where code goes and how to create a package
+- [docs/architecture.md](docs/architecture.md): design rules (layering, packages and contracts, events,
+  adapters, AI) with example classes to copy
 - [docs/touch.md](docs/touch.md): building pages that work on phones and touch screens
 - [docs/hardware.md](docs/hardware.md): the sensor hardware and firmware
 
@@ -50,7 +52,11 @@ Run PHP and Node commands **inside the containers** (`docker compose exec web â€
 ## Before you push
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs these on every push and pull request.
-Run them locally first:
+Run them locally first. Before opening a pull request, you can also ask Claude Code to
+review the branch with the `pattern-reviewer` agent, which checks it against
+[docs/architecture.md](docs/architecture.md).
+
+The checks:
 
 ```bash
 docker compose exec vite npm run check          # lint + format (npm run check:fix to fix)
