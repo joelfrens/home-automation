@@ -16,7 +16,7 @@ says whether the children need gloves on the way to school.
 
 ## How it behaves
 
-- **One request, shared.** Today and tomorrow are fetched hour by hour in one request and cached
+- **One request, shared.** Today and the next two days are fetched hour by hour in one request and cached
   (30 minutes by default), however many screens and widgets ask.
 - **Never breaks a page.** Timeouts, server errors and unexpected answers are logged and return
   null; after a failure it waits 5 minutes before trying again.

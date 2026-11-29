@@ -12,7 +12,7 @@ use Throwable;
 /**
  * The outdoor forecast from Open-Meteo (https://open-meteo.com), for the configured location.
  *
- * One request fetches today + tomorrow hour by hour, and is cached (30 minutes by default),
+ * One request fetches today and the next two days hour by hour, and is cached (30 minutes by default),
  * so every screen and widget shares it. If the service is down or answers nonsense, callers
  * get null and the app carries on: weather is a nice-to-have, never a reason for an error page.
  *

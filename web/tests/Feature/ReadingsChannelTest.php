@@ -47,3 +47,11 @@ test('a user may not listen to someone else\'s personal channel', function () {
     askToListen("private-App.Models.User.{$user->id}")->assertOk();
     askToListen("private-App.Models.User.{$other->id}")->assertForbidden();
 });
+
+test('the household channel (routine ticks) is for logged-in family members only', function () {
+    askToListen('private-household')->assertForbidden();
+
+    $this->actingAs(User::factory()->create());
+
+    askToListen('private-household')->assertOk();
+});

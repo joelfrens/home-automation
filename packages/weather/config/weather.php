@@ -22,7 +22,7 @@ return [
     // After a failed request, wait this long before trying again.
     'retry_after_minutes' => (int) env('WEATHER_RETRY_AFTER_MINUTES', 5),
 
-    // Today + tomorrow covers "this morning" and "tomorrow morning".
-    'forecast_days' => (int) env('WEATHER_FORECAST_DAYS', 2),
+    // Today + 2 days: covers "tomorrow morning" from any evening, and the next routine after a weekend day.
+    'forecast_days' => (int) env('WEATHER_FORECAST_DAYS', 3),
 
 ];
