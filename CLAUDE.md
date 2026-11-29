@@ -5,6 +5,7 @@ AI features), running in Docker on a laptop or a Raspberry Pi 5 with a touch scr
 
 @CONTRIBUTING.md
 @docs/packages.md
+@docs/architecture.md
 @docs/touch.md
 
 ## Architecture
