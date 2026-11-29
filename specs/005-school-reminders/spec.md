@@ -47,8 +47,8 @@ member who set up notifications gets a push on their phone, once.
 1. **Given** a due reminder, **When** the minute comes, **Then** each member with a notification
    topic gets one push, titled with the child's name and the event, and it's never sent again.
 2. **Given** a reminder missed while the server was off, **When** the server is back and the event
-   hasn't started, **Then** it's sent late; **When** the event has already started, **Then** it's
-   skipped.
+   hasn't started (for an all-day event: the day isn't over), **Then** it's sent late; otherwise
+   it's skipped.
 3. **Given** a same-day reminder, **When** it's sent, **Then** it's marked more urgent than earlier ones.
 4. **Given** a member without a topic, **When** reminders go out, **Then** nothing is sent to them.
 
@@ -143,8 +143,8 @@ Every AI call is logged with its tokens and cost, and the profile shows this mon
 - **FR-007**: Event times MUST be entered and shown in household time and stored in UTC.
 - **FR-008**: Due reminders MUST be checked every minute and pushed to every member with a topic,
   exactly once.
-- **FR-009**: A reminder MUST be skipped if its event has already started; otherwise a late one is
-  still sent.
+- **FR-009**: A reminder MUST be skipped if its event has already started (an all-day event: once
+  its day is over); otherwise a late one is still sent.
 - **FR-010**: Editing an event MUST keep sent reminders and replace unsent ones.
 - **FR-011**: The dashboard MUST show the next three upcoming events.
 - **FR-012**: Members MUST be able to set a notification topic and send themselves a test.
@@ -164,7 +164,8 @@ Every AI call is logged with its tokens and cost, and the profile shows this mon
 ### Measurable Outcomes
 
 - **SC-001**: A typical letter becomes reviewed, saved events in under two minutes.
-- **SC-002**: No reminder is ever sent twice, and none is sent after its event started.
+- **SC-002**: No reminder is ever sent twice, and none is sent after its event started (all-day:
+  after its day ended).
 - **SC-003**: Reading a letter costs well under $0.10, and the monthly total is visible.
 - **SC-004**: With the AI unavailable, everything except reading letters still works.
 

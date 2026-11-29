@@ -25,17 +25,18 @@ the family's day: school reminders read from letters by AI, daily routines and t
 
 ## Setup
 
-**Prerequisites:** Docker (Compose v2), Node.js 20+, Arduino IDE 2 with the *esp32 by Espressif* core 3.x.
+**Prerequisites:** Docker (Compose v2), Node.js 22+, Arduino IDE 2 with the *esp32 by Espressif* core 3.x.
 
 ```bash
 git clone https://github.com/joelfrens/home-automation.git && cd home-automation
 
 # 1. Infrastructure + web app: Mosquitto, PostgreSQL, Grafana, Adminer, Laravel, Vite, Reverb, mqtt-listener, queue, scheduler
 cp .env.example .env              # MQTT broker passwords (one per user, see mosquitto/acl): openssl rand -hex 16
-cp web/.env.example web/.env      # set ADMIN_PASSWORD, REVERB_APP_KEY/SECRET and (for AI) ANTHROPIC_API_KEY,
-                                  # then: docker compose exec web php artisan key:generate
+cp web/.env.example web/.env      # set ADMIN_PASSWORD, REVERB_APP_KEY/SECRET; optional: ANTHROPIC_API_KEY (AI),
+                                  # WEATHER_LATITUDE/LONGITUDE (outdoor weather)
 docker compose up -d
 docker compose exec web composer install
+docker compose exec web php artisan key:generate
 docker compose exec web php artisan migrate   # creates all tables, including measurements
 docker compose exec web php artisan db:seed   # creates the first login (an admin) from ADMIN_* in web/.env
 
@@ -89,6 +90,7 @@ flowchart LR
     L[Letter / PDF / screenshot] -->|upload| G
     G <-->|structured output| AI[Claude API]
     S[scheduler + queue] -->|reminders:send| N[ntfy → phones]
+    W[Open-Meteo forecast] -->|cached 30 min| G
 ```
 
 Two independent consumers share the broker: **ingestion** stores every reading, and Laravel's **`mqtt:listen`** validates the same messages and broadcasts them through **Reverb** (WebSocket server), so open dashboards update the instant a reading arrives. The database stays the source of truth: dashboards reload from it on (re)connect and fall back to polling if the WebSocket drops.
@@ -209,6 +211,7 @@ ingestion/src/
   buffer.ts                      Generic bounded write buffer with retry
   db.ts                          pg pool + batched insert into measurements
   config.ts                      Env-driven configuration
+  env.ts                         Loads the repo-root .env (MQTT login)
   simulator.ts                   Fake multi-room publisher with drift and invalid-message injection
 ingestion/test/                  Vitest unit tests
 packages/sensors/                joelfrens/home-automation-sensors: registry, Measurement model,
@@ -221,7 +224,10 @@ web/                             Laravel 13 + React host app (Dockerfile, pages,
 docs/                            Guides: packages, design rules, touch screens, hardware
 specs/                           Feature specifications: what each feature does and why
 .claude/agents/                  pattern-reviewer: checks a branch against docs/architecture.md
-mosquitto/mosquitto.conf         Broker config
+mosquitto/
+  mosquitto.conf                 Broker config (no anonymous access)
+  acl                            What each login may read and write
+  entrypoint.sh                  Builds the password file from .env at start
 grafana/provisioning/
   datasources/postgres.yml       Datasource (uid: home-postgres)
   dashboards/                    Provider + dashboard JSON
@@ -252,7 +258,7 @@ safe, plus [feature specs](specs/README.md) and guides on [packages](docs/packag
 
 ## Security and privacy
 
-Designed for a trusted home network. **MQTT requires a login**: each kind of client (sensors, ingestion, Laravel, admin) has its own user and password (from the untracked `.env`), and [`mosquitto/acl`](mosquitto/acl) limits what each may do, e.g. sensors can only publish readings and can't read anything. The database and Grafana passwords in `docker-compose.yml` are still development defaults; before exposing anything beyond the LAN, change them and add TLS to MQTT. The Reverb `readings` channel is private: a browser must be logged in (Laravel signs the subscription via `/broadcasting/auth`, rules in `web/routes/channels.php`) before Reverb lets it listen. Family accounts are created by an admin (registration is disabled), and the household always keeps at least one admin.
+Designed for a trusted home network. **MQTT requires a login**: each kind of client (sensors, ingestion, Laravel, admin) has its own user and password (from the untracked `.env`), and [`mosquitto/acl`](mosquitto/acl) limits what each may do, e.g. sensors can only publish readings and can't read anything. The database and Grafana passwords in `docker-compose.yml` are still development defaults; before exposing anything beyond the LAN, change them and add TLS to MQTT. The Reverb channels (`readings` for sensor data, `household` for routine ticks) are private: a browser must be logged in (Laravel signs the subscription via `/broadcasting/auth`, rules in `web/routes/channels.php`) before Reverb lets it listen. Family accounts are created by an admin (registration is disabled), and the household always keeps at least one admin.
 
 **Privacy of the AI and push features.** Letters, screenshots and children's first names are sent to the Claude API (API data is not used for training by default); uploads are stored privately and served only to logged-in users. The outdoor forecast comes from Open-Meteo; only the home's coordinates, rounded to about 1 km, are sent. Reminder texts pass through the public ntfy.sh server: each person's topic is a random 24-character name that acts as the password (anyone who knows it can read the messages). For more privacy, set `NTFY_TOKEN` with a protected or self-hosted ntfy server. The AI's answer is only a proposal: nothing is saved until a person reviews it, and text inside documents is treated as data, not instructions.
 
