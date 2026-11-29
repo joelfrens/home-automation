@@ -1,62 +1,29 @@
-# Home Sensor Platform
+# Home Automation
 
 [![CI](https://github.com/joelfrens/home-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/joelfrens/home-automation/actions/workflows/ci.yml)
 
-End-to-end IoT telemetry pipeline: ESP32 sensor nodes publish environmental readings over MQTT; a TypeScript ingestion service validates and persists them to PostgreSQL; Grafana visualises them, and a Laravel + React dashboard shows them live over WebSockets (Laravel Reverb). The same app runs the household: school and family reminders that an AI (Claude, via Laravel's AI SDK) reads from letters, PDFs and screenshots, pushed to everyone's phone with ntfy. Fully containerised, configuration-as-code, designed to run unchanged on a Raspberry Pi 5.
+A household platform that runs in Docker on a laptop or a Raspberry Pi 5 with a touch screen:
+ESP32 sensors report room conditions over MQTT, and a Laravel + React app shows them live next to
+the family's day: school reminders read from letters by AI, daily routines and the weather.
 
 <!-- TODO: add photos/screenshots, e.g.
 ![Sensor node](docs/images/sensor.jpg)
 ![Grafana dashboard](docs/images/dashboard.png) -->
 
-## Architecture
+## Features
 
-```mermaid
-flowchart LR
-    A[ESP32 + BME280] -->|MQTT QoS 0| B[Mosquitto]
-    B -->|home/+/+ QoS 1| C[Ingestion service]
-    C -->|batched INSERT| D[(PostgreSQL)]
-    D --> E[Grafana]
-    D --> G[Laravel + React dashboard]
-    D --> F[Adminer]
-    B -->|home/+/+| H[mqtt:listen<br/>Laravel]
-    H -->|validated reading| R[Reverb]
-    R -->|WebSocket| G
-    L[Letter / PDF / screenshot] -->|upload| G
-    G <-->|structured output| AI[Claude API]
-    S[scheduler + queue] -->|reminders:send| N[ntfy → phones]
-```
+- **Room sensors:** ESP32 + BME280 nodes → MQTT → a TypeScript ingestion service → PostgreSQL;
+  live dashboard cards and history charts, plus Grafana.
+- **School and family reminders:** upload a letter, PDF or screenshot; Claude proposes the events
+  and reminders, a person checks them, and reminders are pushed to everyone's phone (ntfy).
+- **Daily routines:** a "Now" widget with a checklist per child that moves on by time (leave for
+  school, pickup, after school, evening prep, bedtime); weather-aware items such as gloves below 5 °C,
+  days off, the next morning's list during evening prep, ticks shared live across screens.
+- **Outdoor weather:** Open-Meteo forecast on the dashboard, cached, no API key.
+- **Family accounts:** admins add members; everything behind a login, private live channels.
+- **Touch-friendly:** every page works on phones and the Pi's touch screen.
 
-Two independent consumers share the broker: **ingestion** stores every reading, and Laravel's **`mqtt:listen`** validates the same messages and broadcasts them through **Reverb** (WebSocket server), so open dashboards update the instant a reading arrives. The database stays the source of truth: dashboards reload from it on (re)connect and fall back to polling if the WebSocket drops.
-
-| Layer | Technology | Location |
-|---|---|---|
-| Device | ESP32 (M5Stack ATOM Lite), Bosch BME280 over I2C, Arduino C++, PubSubClient | `firmware/` |
-| Messaging | MQTT, Eclipse Mosquitto 2 | `mosquitto/` |
-| Ingestion | Node.js, TypeScript (ESM / NodeNext), mqtt.js, Zod 4, node-postgres, Vitest | `ingestion/` |
-| Storage | PostgreSQL 17, schema owned by Laravel migrations | `packages/sensors/`, `web/database/` |
-| Web app | Laravel 13, React 19 (Inertia 3), TypeScript, Tailwind 4, Recharts, FrankenPHP, Pest | `web/` |
-| Real-time | Laravel Reverb (WebSockets, Pusher protocol), Laravel Echo, php-mqtt/client | `packages/mqtt/`, `web/` |
-| AI | Laravel AI SDK (`laravel/ai`): Claude for vision + structured output, Ollama for local models; per-call cost logging | `packages/reminders/`, `web/config/ai.php` |
-| Notifications | Laravel scheduler + queue, ntfy push to phones | `packages/reminders/` |
-| Weather | Open-Meteo forecast, cached, with graceful fallback | `packages/weather/` |
-| Packages | Composer packages for non-UI logic, tested with Orchestra Testbench | `packages/` |
-| Visualisation | Grafana (provisioned datasource + dashboard), Adminer | `grafana/` |
-| Infrastructure | Docker Compose | `docker-compose.yml` |
-
-## Design highlights
-
-- **Decoupled receive/store path.** MQTT messages are pushed into an in-memory write buffer and flushed with multi-row `INSERT`s, so broker throughput never blocks on database latency.
-- **Fault tolerance.** The ingestion service auto-reconnects to the broker, retries failed DB writes on a fixed interval while keeping readings queued, applies a bounded buffer that drops oldest-first under sustained outage, and drains the queue on `SIGINT`/`SIGTERM`.
-- **Validation at the edge of the system.** Topics are parsed against `home/<room>/<sensor>` with a strict name pattern; payloads are validated with Zod schemas generated from a sensor-type registry (`packages/sensors/sensor-types.json`) using each sensor's physical operating ranges. Unknown sensor types and invalid messages are logged and counted, never stored.
-- **Generic, extensible storage.** One narrow `measurements` table (one row per metric per message) serves every sensor type; adding a sensor type is a registry entry, not a schema change. The same registry drives ingestion validation and the dashboard's labels and units.
-- **Modular backend.** Non-UI logic lives in Composer packages (`packages/`), auto-discovered by the Laravel host app via a path repository and tested in isolation with Orchestra Testbench; the host app owns only routes, controllers and React pages.
-- **Live dashboard without coupling.** The MQTT package only turns messages into Laravel events; the sensors package validates them with the same registry ingestion uses; a small listener in the host app broadcasts valid readings. If Reverb is down the listener logs and carries on; if the browser's socket drops it polls and catches up from the database on reconnect.
-- **Resilient firmware.** Non-blocking main loop (no `delay()` in steady state), automatic WiFi and MQTT reconnection, unique client ID derived from the chip's eFuse MAC, RGB LED status. Credentials are kept out of source control in an untracked `secrets.h`.
-- **Configuration as code.** Grafana's datasource (fixed UID) and dashboard are provisioned from the repo; the schema is applied by Laravel migrations; every runtime setting in the ingestion service is overridable by environment variable. A fresh `docker compose up` reproduces the full stack.
-- **Observability.** Periodic `[stats]` log line (received / stored / rejected / waiting / dropped) and a Grafana "seconds since last reading" panel per room that alerts visually after 30 s of silence.
-- **Horizontal by design.** Adding a sensor node only requires a new `ROOM` value; the wildcard subscription, schema and dashboard (room template variable) pick it up automatically.
-
-## Quick start
+## Setup
 
 **Prerequisites:** Docker (Compose v2), Node.js 20+, Arduino IDE 2 with the *esp32 by Espressif* core 3.x.
 
@@ -105,6 +72,54 @@ Hardware: BME280 on the ATOM Lite Grove port (SDA = G26, SCL = G32), I2C address
 | Blue | Connecting to WiFi / broker |
 | Green blink (150 ms) every 5 s | Reading published |
 | Red (latched until next success) | BME280 missing, broker unreachable or publish failed |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[ESP32 + BME280] -->|MQTT QoS 0| B[Mosquitto]
+    B -->|home/+/+ QoS 1| C[Ingestion service]
+    C -->|batched INSERT| D[(PostgreSQL)]
+    D --> E[Grafana]
+    D --> G[Laravel + React dashboard]
+    D --> F[Adminer]
+    B -->|home/+/+| H[mqtt:listen<br/>Laravel]
+    H -->|validated reading| R[Reverb]
+    R -->|WebSocket| G
+    L[Letter / PDF / screenshot] -->|upload| G
+    G <-->|structured output| AI[Claude API]
+    S[scheduler + queue] -->|reminders:send| N[ntfy → phones]
+```
+
+Two independent consumers share the broker: **ingestion** stores every reading, and Laravel's **`mqtt:listen`** validates the same messages and broadcasts them through **Reverb** (WebSocket server), so open dashboards update the instant a reading arrives. The database stays the source of truth: dashboards reload from it on (re)connect and fall back to polling if the WebSocket drops.
+
+| Layer | Technology | Location |
+|---|---|---|
+| Device | ESP32 (M5Stack ATOM Lite), Bosch BME280 over I2C, Arduino C++, PubSubClient | `firmware/` |
+| Messaging | MQTT, Eclipse Mosquitto 2 | `mosquitto/` |
+| Ingestion | Node.js, TypeScript (ESM / NodeNext), mqtt.js, Zod 4, node-postgres, Vitest | `ingestion/` |
+| Storage | PostgreSQL 17, schema owned by Laravel migrations | `packages/sensors/`, `web/database/` |
+| Web app | Laravel 13, React 19 (Inertia 3), TypeScript, Tailwind 4, Recharts, FrankenPHP, Pest | `web/` |
+| Real-time | Laravel Reverb (WebSockets, Pusher protocol), Laravel Echo, php-mqtt/client | `packages/mqtt/`, `web/` |
+| AI | Laravel AI SDK (`laravel/ai`): Claude for vision + structured output, Ollama for local models; per-call cost logging | `packages/reminders/`, `web/config/ai.php` |
+| Notifications | Laravel scheduler + queue, ntfy push to phones | `packages/reminders/` |
+| Weather | Open-Meteo forecast, cached, with graceful fallback | `packages/weather/` |
+| Packages | Composer packages for non-UI logic, tested with Orchestra Testbench | `packages/` |
+| Visualisation | Grafana (provisioned datasource + dashboard), Adminer | `grafana/` |
+| Infrastructure | Docker Compose | `docker-compose.yml` |
+
+## Design highlights
+
+- **Decoupled receive/store path.** MQTT messages are pushed into an in-memory write buffer and flushed with multi-row `INSERT`s, so broker throughput never blocks on database latency.
+- **Fault tolerance.** The ingestion service auto-reconnects to the broker, retries failed DB writes on a fixed interval while keeping readings queued, applies a bounded buffer that drops oldest-first under sustained outage, and drains the queue on `SIGINT`/`SIGTERM`.
+- **Validation at the edge of the system.** Topics are parsed against `home/<room>/<sensor>` with a strict name pattern; payloads are validated with Zod schemas generated from a sensor-type registry (`packages/sensors/sensor-types.json`) using each sensor's physical operating ranges. Unknown sensor types and invalid messages are logged and counted, never stored.
+- **Generic, extensible storage.** One narrow `measurements` table (one row per metric per message) serves every sensor type; adding a sensor type is a registry entry, not a schema change. The same registry drives ingestion validation and the dashboard's labels and units.
+- **Modular backend.** Non-UI logic lives in Composer packages (`packages/`), auto-discovered by the Laravel host app via a path repository and tested in isolation with Orchestra Testbench; the host app owns only routes, controllers and React pages.
+- **Live dashboard without coupling.** The MQTT package only turns messages into Laravel events; the sensors package validates them with the same registry ingestion uses; a small listener in the host app broadcasts valid readings. If Reverb is down the listener logs and carries on; if the browser's socket drops it polls and catches up from the database on reconnect.
+- **Resilient firmware.** Non-blocking main loop (no `delay()` in steady state), automatic WiFi and MQTT reconnection, unique client ID derived from the chip's eFuse MAC, RGB LED status. Credentials are kept out of source control in an untracked `secrets.h`.
+- **Configuration as code.** Grafana's datasource (fixed UID) and dashboard are provisioned from the repo; the schema is applied by Laravel migrations; every runtime setting in the ingestion service is overridable by environment variable. A fresh `docker compose up` reproduces the full stack.
+- **Observability.** Periodic `[stats]` log line (received / stored / rejected / waiting / dropped) and a Grafana "seconds since last reading" panel per room that alerts visually after 30 s of silence.
+- **Horizontal by design.** Adding a sensor node only requires a new `ROOM` value; the wildcard subscription, schema and dashboard (room template variable) pick it up automatically.
 
 ## Reference
 
@@ -199,9 +214,12 @@ ingestion/test/                  Vitest unit tests
 packages/sensors/                joelfrens/home-automation-sensors: registry, Measurement model,
                                  migration, SensorReadings queries, SensorMessage parser, tests
 packages/mqtt/                   joelfrens/home-automation-mqtt: broker connection, mqtt:listen, tests
-packages/reminders/              joelfrens/home-automation-reminders: events, AI extraction, reminders:send, ntfy
+packages/reminders/              joelfrens/home-automation-reminders: events, AI extraction, reminders:send, ntfy,
+                                 daily routines (RoutineBoard)
 packages/weather/                joelfrens/home-automation-weather: Open-Meteo forecast, weather:show
-web/                             Laravel 13 + React host app (Dockerfile, dashboard, auth)
+web/                             Laravel 13 + React host app (Dockerfile, pages, controllers, auth)
+docs/                            Guides: packages, design rules, touch screens, hardware
+.claude/agents/                  pattern-reviewer: checks a branch against docs/architecture.md
 mosquitto/mosquitto.conf         Broker config
 grafana/provisioning/
   datasources/postgres.yml       Datasource (uid: home-postgres)
@@ -209,7 +227,7 @@ grafana/provisioning/
 docker-compose.yml               Mosquitto, PostgreSQL, Grafana, Adminer, web, vite, reverb, mqtt-listener, queue, scheduler
 ```
 
-### Troubleshooting
+## Troubleshooting
 
 | Symptom | Cause / fix |
 |---|---|
@@ -231,32 +249,17 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks CI runs and the rul
 safe, plus guides on [packages](docs/packages.md), [design rules](docs/architecture.md),
 [touch screens](docs/touch.md) and the [hardware](docs/hardware.md).
 
-## Security
+## Security and privacy
 
 Designed for a trusted home network. **MQTT requires a login**: each kind of client (sensors, ingestion, Laravel, admin) has its own user and password (from the untracked `.env`), and [`mosquitto/acl`](mosquitto/acl) limits what each may do, e.g. sensors can only publish readings and can't read anything. The database and Grafana passwords in `docker-compose.yml` are still development defaults; before exposing anything beyond the LAN, change them and add TLS to MQTT. The Reverb `readings` channel is private: a browser must be logged in (Laravel signs the subscription via `/broadcasting/auth`, rules in `web/routes/channels.php`) before Reverb lets it listen. Family accounts are created by an admin (registration is disabled), and the household always keeps at least one admin.
 
 **Privacy of the AI and push features.** Letters, screenshots and children's first names are sent to the Claude API (API data is not used for training by default); uploads are stored privately and served only to logged-in users. The outdoor forecast comes from Open-Meteo; only the home's coordinates, rounded to about 1 km, are sent. Reminder texts pass through the public ntfy.sh server: each person's topic is a random 24-character name that acts as the password (anyone who knows it can read the messages). For more privacy, set `NTFY_TOKEN` with a protected or self-hosted ntfy server. The AI's answer is only a proposal: nothing is saved until a person reviews it, and text inside documents is treated as data, not instructions.
 
-## Roadmap
+## Planned
 
-- [x] ESP32 firmware publishing over MQTT
-- [x] Docker stack: Mosquitto, PostgreSQL, Grafana, Adminer
-- [x] TypeScript ingestion service with validation, batching and retry
-- [x] Grafana dashboard provisioned as code
-- [x] Laravel + React (Inertia) web app in Docker: login, sensor dashboard (cards, history chart, recent readings)
-- [x] Live dashboard updates via Reverb, Laravel MQTT listener in a separate `mqtt` package
-- [x] Family accounts (admin adds/removes members) and private Reverb channel (logged-in users only)
-- [x] School & family reminders: AI reads letters/PDFs/screenshots (Claude, structured output), review screen, reminders pushed to phones (ntfy), scheduler + queue, AI cost tracking
-- [x] Daily routines: a "Now" widget with per-child checklists that switch by time (morning, pickup, after school, evening prep, bedtime), weather-aware items (gloves below 5 °C), days off, live ticks across screens
-- [x] Outdoor weather (Open-Meteo) on the dashboard
-- [ ] Shopping list with AI suggestions; daily briefing; family memory (RAG with pgvector, local embeddings)
-- [ ] MQTT command path to devices (lights/switches) in a `switches` package
-- [ ] AI features over the collected data
-- [ ] Deploy to Raspberry Pi 5: Docker, systemd for ingestion, Chromium kiosk on the attached display
-- [x] Unit tests for ingestion (validation, buffer retry/drop behaviour)
-- [x] CI with GitHub Actions on every push: ingestion (Node 22 & 24), Laravel app (lint, types, Pint, PHPStan, tests), package tests (sensors, mqtt), ESP32 firmware compile, Compose validation
-- [ ] Node-side buffering with NTP timestamps to survive WiFi outages without data gaps
-- [ ] OTA firmware updates: ArduinoOTA for development, then MQTT-triggered HTTP OTA with signed images for fleet updates
-- [x] Generic `measurements` storage and sensor-type registry, ready for more sensor types (water level, air quality)
-- [ ] Music: OwnTone streaming Spotify and local media to AirPlay 2 speakers (HomePod mini), controlled from the dashboard via its JSON API
-- [ ] Long-range LoRa node (SX1262, 868 MHz) with a LoRa → MQTT gateway for sites without WiFi
+- Shopping list with AI suggestions, a daily briefing, and family memory (RAG with pgvector, local embeddings)
+- Smart lights (Shelly bulb) and a snapshot camera (AtomS3R-CAM) over MQTT, one login per device
+- Voice commands: Siri Shortcut first, then a local voice assistant on the Pi
+- Deploy to the Raspberry Pi 5: Docker, Chromium kiosk on the attached display
+- Firmware: buffering with NTP timestamps to survive WiFi outages; OTA updates
+- More sensor types (water level, air quality) and a long-range LoRa node

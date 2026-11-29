@@ -15,7 +15,7 @@ More detailed guides:
 
 ## Setting up
 
-Follow **Quick start** in the [README](README.md#quick-start). In short:
+Follow **Setup** in the [README](README.md#setup). In short:
 
 ```bash
 cp .env.example .env                  # MQTT passwords: replace each with `openssl rand -hex 16`
@@ -76,7 +76,7 @@ touched ingestion. CI also compiles the firmware and validates `docker-compose.y
   CI must be green.
 - Short commit messages in lowercase, saying what changed: `shopping list with ai suggestions`.
 - No AI co-author lines (`Co-Authored-By: Claude …`) in commits or pull requests.
-- Update the README (roadmap, tests, layout) and the docs when you change how something works.
+- Update the README (features, planned, tests, layout) and the docs when you change how something works.
 
 ## Rules that keep the data safe
 
