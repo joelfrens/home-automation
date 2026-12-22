@@ -19,6 +19,7 @@ in [docs/](../docs) ([architecture.md](../docs/architecture.md), [packages.md](.
 | [008 Outdoor weather](008-outdoor-weather/spec.md) | Implemented | 2026-11-25 |
 | [009 Daily routines](009-daily-routines/spec.md) | Implemented | 2026-11-29 |
 | [010 Shopping list](010-shopping-list/spec.md) | Draft | 2026-11-29 |
+| [011 Garden camera snapshots](011-camera-snapshots/spec.md) | Draft | 2026-11-30 |
 
 ## Statuses
 
